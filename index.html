@@ -4,334 +4,218 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle da Assistência</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
-  body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f3f4f6; }
-  h1 { font-size: 20px; margin-top: 0; }
-  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
-  input, button, select { width: 100%; padding: 10px; margin-top: 8px; font-size: 16px; box-sizing: border-box; }
-  button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; }
-  button.sec { background: #6b7280; }
-  .abas { display: flex; gap: 6px; margin-bottom: 14px; }
-  .abas button { margin-top: 0; background: #d1d5db; color: #111; }
-  .abas button.ativa { background: #2563eb; color: #fff; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-  .lucro { color: #15803d; font-weight: bold; }
-  .del { background: #dc2626; width: auto; padding: 4px 8px; font-size: 12px; margin-top: 0; }
-  .ver { background: #0d9488; width: auto; padding: 4px 8px; font-size: 12px; margin-top: 4px; }
-  .peca { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px; margin-top: 8px; }
-  .peca b { display: block; }
-  .fotos img { width: 70px; height: 70px; object-fit: cover; border-radius: 6px; margin: 2px; }
-  .aba { display: none; }
-  .aba.ativa { display: block; }
-  small { color: #6b7280; }
-  #zoom { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 10; align-items: center; justify-content: center; }
-  #zoom img { max-width: 95%; max-height: 90%; }
-
-  #relatorio { display: none; }
-  @media print {
-    body { background: #fff; padding: 0; }
-    #app, #zoom { display: none !important; }
-    #relatorio { display: block !important; }
-    #relatorio h2 { margin: 0 0 4px 0; }
-    #relatorio table { font-size: 13px; }
-    #relatorio .total { margin-top: 14px; font-size: 15px; }
-  }
+ body{font-family:Arial,sans-serif;margin:0;padding:16px;background:#f3f4f6}
+ h1{font-size:20px;margin-top:0}
+ .card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px}
+ input,button{width:100%;padding:10px;margin-top:8px;font-size:16px;box-sizing:border-box}
+ button{background:#2563eb;color:#fff;border:0;border-radius:8px}
+ .abas{display:flex;gap:4px;margin-bottom:14px}
+ .abas button{margin-top:0;background:#d1d5db;color:#111;font-size:14px;padding:10px 2px}
+ .abas button.ativa{background:#2563eb;color:#fff}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ th,td{text-align:left;padding:6px 3px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+ .lucro{color:#15803d;font-weight:bold}
+ button.del{background:#dc2626;width:auto;padding:4px 8px;font-size:12px}
+ button.ver{background:#0d9488;width:auto;padding:4px 8px;font-size:12px}
+ .peca{background:#eff6ff;border-radius:8px;padding:8px;margin-top:8px}
+ .fotos img{width:70px;height:70px;object-fit:cover;border-radius:6px;margin:2px}
+ .aba{display:none}.aba.ativa{display:block}
+ small{color:#6b7280}
+ #qr{display:flex;justify-content:center;margin:16px 0;background:#fff;padding:12px}
+ #zoom{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:10;align-items:center;justify-content:center}
+ #zoom img{max-width:95%;max-height:90%}
+ #relatorio{display:none}
+ @media print{body{background:#fff}#app,#zoom{display:none!important}#relatorio{display:block}}
 </style>
 </head>
 <body>
-
 <div id="app">
 <h1>Controle da Assistência</h1>
-
 <div class="abas">
-  <button id="b-consertos" class="ativa" onclick="aba('consertos')">Consertos</button>
-  <button id="b-precos" onclick="aba('precos')">Preços</button>
-  <button id="b-fotos" onclick="aba('fotos')">Fotos</button>
+ <button id="b-consertos" class="ativa" onclick="aba('consertos')">Consertos</button>
+ <button id="b-precos" onclick="aba('precos')">Preços</button>
+ <button id="b-fotos" onclick="aba('fotos')">Fotos</button>
+ <button id="b-pix" onclick="aba('pix')">Pix</button>
 </div>
 
-<!-- ABA CONSERTOS -->
 <div id="a-consertos" class="aba ativa">
-  <div class="card">
-    <input id="servico" placeholder="Serviço ou venda (ex: troca de tela, venda iPhone 11)">
-    <input id="cobrado" type="number" step="0.01" inputmode="decimal" placeholder="Valor cobrado do cliente (R$)">
-    <input id="custo" type="number" step="0.01" inputmode="decimal" placeholder="Custo (R$)">
-    <input id="data" type="date">
-    <label><small>Fotos do aparelho (opcional)</small></label>
-    <input id="cFotos" type="file" accept="image/*" multiple>
-    <button onclick="adicionar()">Adicionar</button>
-  </div>
-
-  <div class="card">
-    <label>Mês:</label>
-    <input id="mes" type="month" onchange="mostrar()">
-    <p>Total cobrado: <b id="tCobrado">R$ 0,00</b></p>
-    <p>Total de custo: <b id="tCusto">R$ 0,00</b></p>
-    <p>Lucro do mês: <b id="tLucro" class="lucro">R$ 0,00</b></p>
-    <button onclick="imprimir()">Imprimir ou salvar PDF</button>
-  </div>
-
-  <div class="card">
-    <table>
-      <thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th><th></th></tr></thead>
-      <tbody id="lista"></tbody>
-    </table>
-  </div>
-
-  <button class="sec" onclick="baixar()">Baixar cópia (backup)</button>
+ <div class="card">
+  <input id="servico" placeholder="Serviço ou venda">
+  <input id="cobrado" type="number" step="0.01" inputmode="decimal" placeholder="Valor cobrado (R$)">
+  <input id="custo" type="number" step="0.01" inputmode="decimal" placeholder="Custo (R$)">
+  <input id="data" type="date">
+  <small>Fotos do aparelho (opcional)</small>
+  <input id="cFotos" type="file" accept="image/*" multiple>
+  <button onclick="adicionar()">Adicionar</button>
+ </div>
+ <div class="card">
+  <input id="mes" type="month" onchange="mostrar()">
+  <p>Total cobrado: <b id="tCobrado"></b></p>
+  <p>Total de custo: <b id="tCusto"></b></p>
+  <p>Lucro do mês: <b id="tLucro" class="lucro"></b></p>
+  <button onclick="imprimir()">Imprimir ou salvar PDF</button>
+ </div>
+ <div class="card"><table>
+  <thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th><th></th></tr></thead>
+  <tbody id="lista"></tbody>
+ </table></div>
+ <button onclick="baixar()">Baixar cópia (sem fotos)</button>
 </div>
 
-<!-- ABA PRECOS -->
 <div id="a-precos" class="aba">
-  <div class="card">
-    <b>Cadastrar peça</b>
-    <input id="pNome" placeholder="Peça (ex: Bateria iPhone 11)">
-    <input id="pCusto" type="number" step="0.01" inputmode="decimal" placeholder="Custo para mim (R$)">
-    <input id="pVenda" type="number" step="0.01" inputmode="decimal" placeholder="Valor que cobro (R$)">
-    <button onclick="addPreco()">Salvar peça</button>
-  </div>
-  <div class="card">
-    <input id="busca" placeholder="Pesquisar peça..." oninput="mostrarPrecos()">
-    <div id="listaPrecos"></div>
-    <small>Toque em Usar para preencher um conserto com esses valores. Depois você ainda pode mudar o valor, se der desconto.</small>
-  </div>
+ <div class="card">
+  <input id="pNome" placeholder="Peça (ex: Bateria iPhone 11)">
+  <input id="pCusto" type="number" step="0.01" inputmode="decimal" placeholder="Custo para mim (R$)">
+  <input id="pVenda" type="number" step="0.01" inputmode="decimal" placeholder="Valor que cobro (R$)">
+  <button onclick="addPreco()">Salvar peça</button>
+ </div>
+ <div class="card">
+  <input id="busca" placeholder="Pesquisar peça..." oninput="mostrarPrecos()">
+  <div id="listaPrecos"></div>
+ </div>
 </div>
 
-<!-- ABA FOTOS -->
 <div id="a-fotos" class="aba">
-  <div class="card">
-    <b>Registrar entrada do aparelho</b>
-    <input id="fCliente" placeholder="Nome do cliente">
-    <input id="fAparelho" placeholder="Aparelho e serviço (ex: iPhone 12 Pro Max, troca de bateria)">
-    <input id="fData" type="date">
-    <input id="fFotos" type="file" accept="image/*" multiple>
-    <button onclick="addRegistro()">Salvar registro</button>
-    <small>As fotos ficam reduzidas dentro do site. Guarde também as originais no rolo da câmera ou no iCloud, porque o iPhone pode limpar os dados do site.</small>
-  </div>
-  <div id="listaFotos"></div>
+ <div class="card">
+  <input id="fCliente" placeholder="Nome do cliente">
+  <input id="fAparelho" placeholder="Aparelho e serviço">
+  <input id="fData" type="date">
+  <input id="fFotos" type="file" accept="image/*" multiple>
+  <button onclick="addRegistro()">Salvar registro</button>
+  <small>Guarde também as fotos originais no rolo ou no iCloud.</small>
+ </div>
+ <div id="listaFotos"></div>
+</div>
+
+<div id="a-pix" class="aba">
+ <div class="card">
+  <input id="pixValor" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Valor (R$), ou deixe vazio" oninput="limparQR()">
+  <button onclick="gerarPix()">Gerar QR Code</button>
+  <div id="qr"></div>
+  <p id="pixInfo"></p>
+  <button id="copiar" style="display:none" onclick="copiarPix()">Copiar Pix copia e cola</button>
+ </div>
 </div>
 </div>
 
 <div id="zoom" onclick="this.style.display='none'"><img id="zoomImg"></div>
-
-<!-- RELATORIO PARA IMPRESSAO -->
 <div id="relatorio"></div>
 
 <script>
-const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CHAVE='+5562984712780';
+const NOME='GUILHERME SANTOS OLIVEIRA';
+const CIDADE='GOIANIA';
 
-function hojeLocal() {
-  const d = new Date();
-  const z = n => String(n).padStart(2, '0');
-  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+const $=id=>document.getElementById(id);
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const br=d=>d.split('-').reverse().join('/');
+function hoje(){const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}
+function ler(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}}
+let dados=ler('consertos'),precos=ler('precos'),registros=ler('registros');
+function salvar(){
+ try{localStorage.setItem('consertos',JSON.stringify(dados));localStorage.setItem('precos',JSON.stringify(precos));localStorage.setItem('registros',JSON.stringify(registros));return true}
+ catch(e){alert('Sem espaço para salvar. Apague fotos antigas.');return false}
+}
+function aba(n){['consertos','precos','fotos','pix'].forEach(a=>{$('a-'+a).classList.toggle('ativa',a===n);$('b-'+a).classList.toggle('ativa',a===n)})}
+function ampliar(src){$('zoomImg').src=src;$('zoom').style.display='flex'}
+function reduzir(file){return new Promise((ok,erro)=>{
+ const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{const e=Math.min(1,800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*e);c.height=Math.round(img.height*e);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.6))};
+ img.onerror=erro;img.src=url;
+})}
+async function lerFotos(id){const r=[];for(const f of $(id).files)r.push(await reduzir(f));return r}
+const miniaturas=f=>f.map(x=>'<img src="'+x+'" onclick="ampliar(this.src)">').join('');
+
+async function adicionar(){
+ const servico=$('servico').value.trim(),cobrado=parseFloat($('cobrado').value),custo=parseFloat($('custo').value)||0,data=$('data').value;
+ if(!servico||isNaN(cobrado)||!data){alert('Preencha serviço, valor e data.');return}
+ const fotos=await lerFotos('cFotos');
+ dados.push({servico,cobrado,custo,data,fotos});
+ if(!salvar()){dados.pop();return}
+ ['servico','cobrado','custo','cFotos'].forEach(i=>$(i).value='');
+ mostrar();
+}
+function remover(i){if(confirm('Apagar este lançamento?')){dados.splice(i,1);salvar();mostrar()}}
+function verFotos(i){const e=$('fotos-'+i);e.style.display=e.style.display==='none'?'':'none'}
+function mostrar(){
+ let h='',tc=0,tk=0;
+ dados.forEach((d,i)=>{
+  if(!d.data.startsWith($('mes').value))return;
+  tc+=d.cobrado;tk+=d.custo;
+  const f=d.fotos||[];
+  h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+(f.length?'<br><button class="ver" onclick="verFotos('+i+')">Ver fotos ('+f.length+')</button>':'')+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td class="lucro">'+brl(d.cobrado-d.custo)+'</td><td><button class="del" onclick="remover('+i+')">X</button></td></tr>';
+  if(f.length)h+='<tr id="fotos-'+i+'" style="display:none"><td colspan="6" class="fotos">'+miniaturas(f)+'</td></tr>';
+ });
+ $('lista').innerHTML=h;$('tCobrado').textContent=brl(tc);$('tCusto').textContent=brl(tk);$('tLucro').textContent=brl(tc-tk);
+}
+function baixar(){
+ const c={consertos:dados.map(({fotos,...r})=>r),precos};
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
+ a.download='backup-assistencia.json';a.click();
+}
+function imprimir(){
+ const m=$('mes').value,l=dados.filter(d=>d.data.startsWith(m)).sort((a,b)=>a.data.localeCompare(b.data));
+ if(!l.length){alert('Não há lançamentos neste mês.');return}
+ let tc=0,tk=0,h='';
+ l.forEach(d=>{tc+=d.cobrado;tk+=d.custo;h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td>'+brl(d.cobrado-d.custo)+'</td></tr>'});
+ $('relatorio').innerHTML='<h2>Relatório '+br(m)+'</h2><table><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th></tr>'+h+'</table><p>Total cobrado: <b>'+brl(tc)+'</b><br>Total de custo: <b>'+brl(tk)+'</b><br>Lucro do mês: <b>'+brl(tc-tk)+'</b></p>';
+ window.print();
 }
 
-let dados = JSON.parse(localStorage.getItem('consertos') || '[]');
-let precos = JSON.parse(localStorage.getItem('precos') || '[]');
-let registros = [];
-try { registros = JSON.parse(localStorage.getItem('registros') || '[]'); } catch (e) { registros = []; }
-
-function salvarTudo() {
-  try {
-    localStorage.setItem('consertos', JSON.stringify(dados));
-    localStorage.setItem('precos', JSON.stringify(precos));
-    localStorage.setItem('registros', JSON.stringify(registros));
-    return true;
-  } catch (e) {
-    alert('Sem espaço para salvar. Apague fotos antigas.');
-    return false;
-  }
+function addPreco(){
+ const nome=$('pNome').value.trim(),custo=parseFloat($('pCusto').value),venda=parseFloat($('pVenda').value);
+ if(!nome||isNaN(custo)||isNaN(venda)){alert('Preencha os três campos.');return}
+ precos.push({nome,custo,venda});if(!salvar())return;
+ ['pNome','pCusto','pVenda'].forEach(i=>$(i).value='');mostrarPrecos();
+}
+function removerPreco(i){if(confirm('Apagar esta peça?')){precos.splice(i,1);salvar();mostrarPrecos()}}
+function usarPreco(i){const p=precos[i];$('servico').value=p.nome;$('cobrado').value=p.venda;$('custo').value=p.custo;$('data').value=hoje();aba('consertos');window.scrollTo(0,0)}
+function mostrarPrecos(){
+ const q=$('busca').value.trim().toLowerCase();let h='';
+ precos.forEach((p,i)=>{if(!p.nome.toLowerCase().includes(q))return;
+  h+='<div class="peca"><b>'+esc(p.nome)+'</b><br>Custo: '+brl(p.custo)+' | Cobro: '+brl(p.venda)+'<button onclick="usarPreco('+i+')">Usar</button><button class="del" onclick="removerPreco('+i+')">Apagar</button></div>'});
+ $('listaPrecos').innerHTML=h||'<small>Nenhuma peça encontrada.</small>';
 }
 
-function aba(nome) {
-  ['consertos', 'precos', 'fotos'].forEach(n => {
-    document.getElementById('a-' + n).classList.toggle('ativa', n === nome);
-    document.getElementById('b-' + n).classList.toggle('ativa', n === nome);
-  });
+async function addRegistro(){
+ const cliente=$('fCliente').value.trim(),aparelho=$('fAparelho').value.trim(),data=$('fData').value;
+ if(!cliente||!aparelho||!data){alert('Preencha cliente, aparelho e data.');return}
+ const fotos=await lerFotos('fFotos');
+ registros.push({cliente,aparelho,data,fotos});if(!salvar()){registros.pop();return}
+ ['fCliente','fAparelho','fFotos'].forEach(i=>$(i).value='');mostrarRegistros();
+}
+function removerRegistro(i){if(confirm('Apagar este registro?')){registros.splice(i,1);salvar();mostrarRegistros()}}
+function mostrarRegistros(){
+ $('listaFotos').innerHTML=registros.map((r,i)=>'<div class="card"><b>'+esc(r.cliente)+'</b><br>'+esc(r.aparelho)+'<br><small>'+br(r.data)+'</small><div class="fotos">'+miniaturas(r.fotos)+'</div><button class="del" onclick="removerRegistro('+i+')">Apagar</button></div>').reverse().join('');
 }
 
-function ampliar(src) {
-  document.getElementById('zoomImg').src = src;
-  document.getElementById('zoom').style.display = 'flex';
+let codigoPix='';
+const campo=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let b=0;b<8;b++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function montarPix(valor){
+ let p=campo('00','01')+campo('26',campo('00','br.gov.bcb.pix')+campo('01',CHAVE))+campo('52','0000')+campo('53','986')+(valor?campo('54',valor.toFixed(2)):'')+campo('58','BR')+campo('59',NOME)+campo('60',CIDADE)+campo('62',campo('05','***'))+'6304';
+ return p+crc16(p);
 }
-
-function reduzir(file) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 800;
-        const escala = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * escala);
-        c.height = Math.round(img.height * escala);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.6));
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
+function limparQR(){codigoPix='';$('qr').innerHTML='';$('pixInfo').textContent='';$('copiar').style.display='none'}
+function gerarPix(){
+ limparQR();
+ const t=$('pixValor').value,valor=t?parseFloat(t):0;
+ if(t&&!(valor>0)){alert('Digite um valor maior que zero.');return}
+ if(typeof QRCode==='undefined'){alert('Sem internet para gerar o QR. Recarregue a página.');return}
+ codigoPix=montarPix(valor);
+ new QRCode($('qr'),{text:codigoPix,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});
+ $('pixInfo').textContent=NOME+(valor?' - '+brl(valor):' - cliente digita o valor');
+ $('copiar').style.display='block';
 }
+function copiarPix(){navigator.clipboard.writeText(codigoPix).then(()=>alert('Copiado!'),()=>alert('Não consegui copiar.'))}
 
-/* ---------- CONSERTOS ---------- */
-document.getElementById('data').value = hojeLocal();
-document.getElementById('fData').value = hojeLocal();
-document.getElementById('mes').value = hojeLocal().slice(0, 7);
-
-async function adicionar() {
-  const servico = document.getElementById('servico').value.trim();
-  const cobrado = parseFloat(document.getElementById('cobrado').value);
-  const custo = parseFloat(document.getElementById('custo').value) || 0;
-  const data = document.getElementById('data').value;
-  const arquivos = document.getElementById('cFotos').files;
-  if (!servico || isNaN(cobrado) || !data) { alert('Preencha serviço, valor cobrado e data.'); return; }
-  const fotos = [];
-  for (const f of arquivos) fotos.push(await reduzir(f));
-  dados.push({ servico, cobrado, custo, data, fotos });
-  if (!salvarTudo()) { dados.pop(); return; }
-  document.getElementById('servico').value = '';
-  document.getElementById('cobrado').value = '';
-  document.getElementById('custo').value = '';
-  document.getElementById('cFotos').value = '';
-  mostrar();
-}
-
-function remover(i) {
-  if (confirm('Apagar este lançamento e as fotos dele?')) { dados.splice(i, 1); salvarTudo(); mostrar(); }
-}
-
-function alternarFotos(i) {
-  const el = document.getElementById('fotos-' + i);
-  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-}
-
-function mostrar() {
-  const mes = document.getElementById('mes').value;
-  const lista = document.getElementById('lista');
-  lista.innerHTML = '';
-  let tc = 0, tk = 0;
-  dados.forEach((d, i) => {
-    if (!d.data.startsWith(mes)) return;
-    tc += d.cobrado; tk += d.custo;
-    const dt = d.data.split('-').reverse().join('/');
-    const fotos = d.fotos || [];
-    const botaoFotos = fotos.length ? '<br><button class="ver" onclick="alternarFotos(' + i + ')">Ver fotos (' + fotos.length + ')</button>' : '';
-    lista.innerHTML += '<tr><td>' + dt + '</td><td>' + esc(d.servico) + botaoFotos + '</td><td>' + brl(d.cobrado) + '</td><td>' + brl(d.custo) + '</td><td class="lucro">' + brl(d.cobrado - d.custo) + '</td><td><button class="del" onclick="remover(' + i + ')">X</button></td></tr>';
-    if (fotos.length) {
-      lista.innerHTML += '<tr id="fotos-' + i + '" style="display:none"><td colspan="6"><div class="fotos">' + fotos.map((f, k) => '<img src="' + f + '" onclick="ampliar(this.src)">').join('') + '</div></td></tr>';
-    }
-  });
-  document.getElementById('tCobrado').textContent = brl(tc);
-  document.getElementById('tCusto').textContent = brl(tk);
-  document.getElementById('tLucro').textContent = brl(tc - tk);
-}
-
-function baixar() {
-  const copia = { consertos: dados.map(d => ({ servico: d.servico, cobrado: d.cobrado, custo: d.custo, data: d.data })), precos: precos };
-  const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'backup-assistencia.json';
-  a.click();
-}
-
-/* ---------- RELATORIO / PDF ---------- */
-function imprimir() {
-  const mes = document.getElementById('mes').value;
-  const nomes = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  const partes = mes.split('-');
-  const titulo = nomes[parseInt(partes[1], 10) - 1] + ' de ' + partes[0];
-  let tc = 0, tk = 0, linhas = '';
-  const doMes = dados.filter(d => d.data.startsWith(mes)).sort((a, b) => a.data.localeCompare(b.data));
-  doMes.forEach(d => {
-    tc += d.cobrado; tk += d.custo;
-    const dt = d.data.split('-').reverse().join('/');
-    linhas += '<tr><td>' + dt + '</td><td>' + esc(d.servico) + '</td><td>' + brl(d.cobrado) + '</td><td>' + brl(d.custo) + '</td><td>' + brl(d.cobrado - d.custo) + '</td></tr>';
-  });
-  if (!doMes.length) { alert('Não há lançamentos neste mês.'); return; }
-  document.getElementById('relatorio').innerHTML =
-    '<h2>Relatório da assistência</h2><div>' + titulo + '</div><br>' +
-    '<table><thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
-    '<div class="total"><div>Total cobrado: <b>' + brl(tc) + '</b></div><div>Total de custo: <b>' + brl(tk) + '</b></div><div>Lucro do mês: <b>' + brl(tc - tk) + '</b></div><div>Quantidade de lançamentos: <b>' + doMes.length + '</b></div></div>';
-  window.print();
-}
-
-/* ---------- PRECOS ---------- */
-function addPreco() {
-  const nome = document.getElementById('pNome').value.trim();
-  const custo = parseFloat(document.getElementById('pCusto').value);
-  const venda = parseFloat(document.getElementById('pVenda').value);
-  if (!nome || isNaN(custo) || isNaN(venda)) { alert('Preencha peça, custo e valor que cobra.'); return; }
-  precos.push({ nome, custo, venda });
-  if (!salvarTudo()) return;
-  document.getElementById('pNome').value = '';
-  document.getElementById('pCusto').value = '';
-  document.getElementById('pVenda').value = '';
-  mostrarPrecos();
-}
-
-function removerPreco(i) {
-  if (confirm('Apagar esta peça?')) { precos.splice(i, 1); salvarTudo(); mostrarPrecos(); }
-}
-
-function usarPreco(i) {
-  const p = precos[i];
-  document.getElementById('servico').value = p.nome;
-  document.getElementById('cobrado').value = p.venda;
-  document.getElementById('custo').value = p.custo;
-  document.getElementById('data').value = hojeLocal();
-  aba('consertos');
-  window.scrollTo(0, 0);
-}
-
-function mostrarPrecos() {
-  const q = document.getElementById('busca').value.trim().toLowerCase();
-  const box = document.getElementById('listaPrecos');
-  box.innerHTML = '';
-  precos.forEach((p, i) => {
-    if (q && !p.nome.toLowerCase().includes(q)) return;
-    box.innerHTML += '<div class="peca"><b>' + esc(p.nome) + '</b>Custo: ' + brl(p.custo) + ' | Cobro: ' + brl(p.venda) + ' | Lucro: <span class="lucro">' + brl(p.venda - p.custo) + '</span><div style="display:flex;gap:6px"><button onclick="usarPreco(' + i + ')">Usar</button><button class="del" style="width:80px" onclick="removerPreco(' + i + ')">Apagar</button></div></div>';
-  });
-  if (!box.innerHTML) box.innerHTML = '<p><small>Nenhuma peça encontrada.</small></p>';
-}
-
-/* ---------- ABA FOTOS (registro com cliente) ---------- */
-async function addRegistro() {
-  const cliente = document.getElementById('fCliente').value.trim();
-  const aparelho = document.getElementById('fAparelho').value.trim();
-  const data = document.getElementById('fData').value;
-  const arquivos = document.getElementById('fFotos').files;
-  if (!cliente || !aparelho || !data) { alert('Preencha cliente, aparelho e data.'); return; }
-  const fotos = [];
-  for (const f of arquivos) fotos.push(await reduzir(f));
-  registros.push({ cliente, aparelho, data, fotos });
-  if (!salvarTudo()) { registros.pop(); return; }
-  document.getElementById('fCliente').value = '';
-  document.getElementById('fAparelho').value = '';
-  document.getElementById('fFotos').value = '';
-  mostrarRegistros();
-}
-
-function removerRegistro(i) {
-  if (confirm('Apagar este registro e as fotos?')) { registros.splice(i, 1); salvarTudo(); mostrarRegistros(); }
-}
-
-function mostrarRegistros() {
-  const box = document.getElementById('listaFotos');
-  box.innerHTML = '';
-  registros.slice().reverse().forEach((r, k) => {
-    const i = registros.length - 1 - k;
-    const dt = r.data.split('-').reverse().join('/');
-    box.innerHTML += '<div class="card"><b>' + esc(r.cliente) + '</b><br>' + esc(r.aparelho) + '<br><small>' + dt + '</small><div class="fotos">' + r.fotos.map(f => '<img src="' + f + '" onclick="ampliar(this.src)">').join('') + '</div><button class="del" style="margin-top:8px" onclick="removerRegistro(' + i + ')">Apagar</button></div>';
-  });
-}
-
-mostrar();
-mostrarPrecos();
-mostrarRegistros();
+$('data').value=$('fData').value=hoje();
+$('mes').value=hoje().slice(0,7);
+mostrar();mostrarPrecos();mostrarRegistros();
 </script>
 </body>
 </html>

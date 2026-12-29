@@ -11,6 +11,7 @@
  .card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px}
  input,button{width:100%;padding:10px;margin-top:8px;font-size:16px;box-sizing:border-box}
  button{background:#2563eb;color:#fff;border:0;border-radius:8px}
+ button.cinza{background:#6b7280}
  .abas{display:flex;gap:4px;margin-bottom:14px}
  .abas button{margin-top:0;background:#d1d5db;color:#111;font-size:14px;padding:10px 2px}
  .abas button.ativa{background:#2563eb;color:#fff}
@@ -18,6 +19,7 @@
  th,td{text-align:left;padding:6px 3px;border-bottom:1px solid #e5e7eb;vertical-align:top}
  .lucro{color:#15803d;font-weight:bold}
  button.del{background:#dc2626;width:auto;padding:4px 8px;font-size:12px}
+ button.ed{background:#d97706;width:auto;padding:4px 8px;font-size:12px}
  button.ver{background:#0d9488;width:auto;padding:4px 8px;font-size:12px}
  .peca{background:#eff6ff;border-radius:8px;padding:8px;margin-top:8px}
  .fotos img{width:70px;height:70px;object-fit:cover;border-radius:6px;margin:2px}
@@ -26,8 +28,8 @@
  #qr{display:flex;justify-content:center;margin:16px 0;background:#fff;padding:12px}
  #zoom{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:10;align-items:center;justify-content:center}
  #zoom img{max-width:95%;max-height:90%}
- #relatorio{display:none}
- @media print{body{background:#fff}#app,#zoom{display:none!important}#relatorio{display:block}}
+ #telaRel{display:none;position:fixed;inset:0;background:#fff;z-index:20;overflow:auto;padding:16px}
+ #telaRel table{font-size:14px}
 </style>
 </head>
 <body>
@@ -48,20 +50,22 @@
   <input id="data" type="date">
   <small>Fotos do aparelho (opcional)</small>
   <input id="cFotos" type="file" accept="image/*" multiple>
-  <button onclick="adicionar()">Adicionar</button>
+  <button id="btnAdd" onclick="adicionar()">Adicionar</button>
+  <button id="btnCancel" class="cinza" style="display:none" onclick="cancelarEdicao()">Cancelar edição</button>
  </div>
  <div class="card">
   <input id="mes" type="month" onchange="mostrar()">
   <p>Total cobrado: <b id="tCobrado"></b></p>
   <p>Total de custo: <b id="tCusto"></b></p>
   <p>Lucro do mês: <b id="tLucro" class="lucro"></b></p>
-  <button onclick="imprimir()">Imprimir ou salvar PDF</button>
+  <button onclick="abrirRelatorio()">Ver relatório do mês</button>
  </div>
  <div class="card"><table>
   <thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th><th></th></tr></thead>
   <tbody id="lista"></tbody>
  </table></div>
- <button onclick="baixar()">Baixar cópia (sem fotos)</button>
+ <button onclick="enviarCopia()">Enviar cópia (WhatsApp)</button>
+ <small>A cópia leva os lançamentos e os preços, sem as fotos.</small>
 </div>
 
 <div id="a-precos" class="aba">
@@ -101,7 +105,12 @@
 </div>
 
 <div id="zoom" onclick="this.style.display='none'"><img id="zoomImg"></div>
-<div id="relatorio"></div>
+
+<div id="telaRel">
+ <div id="relConteudo"></div>
+ <button onclick="compartilharRelatorio()">Compartilhar relatório</button>
+ <button class="cinza" onclick="$('telaRel').style.display='none'">Voltar</button>
+</div>
 
 <script>
 const CHAVE='+5562984712780';
@@ -115,6 +124,7 @@ const br=d=>d.split('-').reverse().join('/');
 function hoje(){const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}
 function ler(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}}
 let dados=ler('consertos'),precos=ler('precos'),registros=ler('registros');
+let editando=-1,textoRelatorio='';
 function salvar(){
  try{localStorage.setItem('consertos',JSON.stringify(dados));localStorage.setItem('precos',JSON.stringify(precos));localStorage.setItem('registros',JSON.stringify(registros));return true}
  catch(e){alert('Sem espaço para salvar. Apague fotos antigas.');return false}
@@ -132,13 +142,32 @@ const miniaturas=f=>f.map(x=>'<img src="'+x+'" onclick="ampliar(this.src)">').jo
 async function adicionar(){
  const servico=$('servico').value.trim(),cobrado=parseFloat($('cobrado').value),custo=parseFloat($('custo').value)||0,data=$('data').value;
  if(!servico||isNaN(cobrado)||!data){alert('Preencha serviço, valor e data.');return}
- const fotos=await lerFotos('cFotos');
- dados.push({servico,cobrado,custo,data,fotos});
- if(!salvar()){dados.pop();return}
- ['servico','cobrado','custo','cFotos'].forEach(i=>$(i).value='');
+ const novas=await lerFotos('cFotos');
+ if(editando>=0){
+  const antigo=dados[editando];
+  dados[editando]={servico,cobrado,custo,data,fotos:(antigo.fotos||[]).concat(novas)};
+  if(!salvar()){dados[editando]=antigo;return}
+  cancelarEdicao();
+ }else{
+  dados.push({servico,cobrado,custo,data,fotos:novas});
+  if(!salvar()){dados.pop();return}
+  ['servico','cobrado','custo','cFotos'].forEach(i=>$(i).value='');
+ }
  mostrar();
 }
-function remover(i){if(confirm('Apagar este lançamento?')){dados.splice(i,1);salvar();mostrar()}}
+function editar(i){
+ const d=dados[i];editando=i;
+ $('servico').value=d.servico;$('cobrado').value=d.cobrado;$('custo').value=d.custo;$('data').value=d.data;$('cFotos').value='';
+ $('btnAdd').textContent='Salvar alteração';$('btnCancel').style.display='block';
+ aba('consertos');window.scrollTo(0,0);
+}
+function cancelarEdicao(){
+ editando=-1;
+ ['servico','cobrado','custo','cFotos'].forEach(i=>$(i).value='');
+ $('data').value=hoje();
+ $('btnAdd').textContent='Adicionar';$('btnCancel').style.display='none';
+}
+function remover(i){if(confirm('Apagar este lançamento?')){dados.splice(i,1);if(editando===i)cancelarEdicao();else if(editando>i)editando--;salvar();mostrar()}}
 function verFotos(i){const e=$('fotos-'+i);e.style.display=e.style.display==='none'?'':'none'}
 function mostrar(){
  let h='',tc=0,tk=0;
@@ -146,24 +175,43 @@ function mostrar(){
   if(!d.data.startsWith($('mes').value))return;
   tc+=d.cobrado;tk+=d.custo;
   const f=d.fotos||[];
-  h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+(f.length?'<br><button class="ver" onclick="verFotos('+i+')">Ver fotos ('+f.length+')</button>':'')+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td class="lucro">'+brl(d.cobrado-d.custo)+'</td><td><button class="del" onclick="remover('+i+')">X</button></td></tr>';
+  h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+(f.length?'<br><button class="ver" onclick="verFotos('+i+')">Ver fotos ('+f.length+')</button>':'')+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td class="lucro">'+brl(d.cobrado-d.custo)+'</td><td><button class="ed" onclick="editar('+i+')">Editar</button><br><button class="del" style="margin-top:4px" onclick="remover('+i+')">X</button></td></tr>';
   if(f.length)h+='<tr id="fotos-'+i+'" style="display:none"><td colspan="6" class="fotos">'+miniaturas(f)+'</td></tr>';
  });
  $('lista').innerHTML=h;$('tCobrado').textContent=brl(tc);$('tCusto').textContent=brl(tk);$('tLucro').textContent=brl(tc-tk);
 }
-function baixar(){
+
+async function enviarCopia(){
  const c={consertos:dados.map(({fotos,...r})=>r),precos};
+ const texto=JSON.stringify(c,null,2);
+ const arq=new File([texto],'backup-assistencia.json',{type:'application/json'});
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[arq]})){await navigator.share({files:[arq],title:'Backup da assistência'});return}
+ }catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
+ a.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));
  a.download='backup-assistencia.json';a.click();
 }
-function imprimir(){
+
+function abrirRelatorio(){
  const m=$('mes').value,l=dados.filter(d=>d.data.startsWith(m)).sort((a,b)=>a.data.localeCompare(b.data));
  if(!l.length){alert('Não há lançamentos neste mês.');return}
- let tc=0,tk=0,h='';
- l.forEach(d=>{tc+=d.cobrado;tk+=d.custo;h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td>'+brl(d.cobrado-d.custo)+'</td></tr>'});
- $('relatorio').innerHTML='<h2>Relatório '+br(m)+'</h2><table><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th></tr>'+h+'</table><p>Total cobrado: <b>'+brl(tc)+'</b><br>Total de custo: <b>'+brl(tk)+'</b><br>Lucro do mês: <b>'+brl(tc-tk)+'</b></p>';
- window.print();
+ let tc=0,tk=0,h='',t='Relatório da assistência - '+m.split('-').reverse().join('/')+'\n\n';
+ l.forEach(d=>{
+  tc+=d.cobrado;tk+=d.custo;
+  h+='<tr><td>'+br(d.data)+'</td><td>'+esc(d.servico)+'</td><td>'+brl(d.cobrado)+'</td><td>'+brl(d.custo)+'</td><td>'+brl(d.cobrado-d.custo)+'</td></tr>';
+  t+=br(d.data)+' | '+d.servico+' | cobrado '+brl(d.cobrado)+' | custo '+brl(d.custo)+' | lucro '+brl(d.cobrado-d.custo)+'\n';
+ });
+ t+='\nTotal cobrado: '+brl(tc)+'\nTotal de custo: '+brl(tk)+'\nLucro do mês: '+brl(tc-tk)+'\nLançamentos: '+l.length;
+ textoRelatorio=t;
+ $('relConteudo').innerHTML='<h2>Relatório '+m.split('-').reverse().join('/')+'</h2><table><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th></tr>'+h+'</table><p>Total cobrado: <b>'+brl(tc)+'</b><br>Total de custo: <b>'+brl(tk)+'</b><br>Lucro do mês: <b class="lucro">'+brl(tc-tk)+'</b><br>Lançamentos: <b>'+l.length+'</b></p>';
+ $('telaRel').style.display='block';$('telaRel').scrollTop=0;
+}
+async function compartilharRelatorio(){
+ try{
+  if(navigator.share){await navigator.share({title:'Relatório da assistência',text:textoRelatorio});return}
+ }catch(e){if(e&&e.name==='AbortError')return}
+ navigator.clipboard.writeText(textoRelatorio).then(()=>alert('Relatório copiado. Cole no WhatsApp.'),()=>alert('Não consegui compartilhar. Tire um print.'));
 }
 
 function addPreco(){
@@ -173,7 +221,7 @@ function addPreco(){
  ['pNome','pCusto','pVenda'].forEach(i=>$(i).value='');mostrarPrecos();
 }
 function removerPreco(i){if(confirm('Apagar esta peça?')){precos.splice(i,1);salvar();mostrarPrecos()}}
-function usarPreco(i){const p=precos[i];$('servico').value=p.nome;$('cobrado').value=p.venda;$('custo').value=p.custo;$('data').value=hoje();aba('consertos');window.scrollTo(0,0)}
+function usarPreco(i){const p=precos[i];cancelarEdicao();$('servico').value=p.nome;$('cobrado').value=p.venda;$('custo').value=p.custo;$('data').value=hoje();aba('consertos');window.scrollTo(0,0)}
 function mostrarPrecos(){
  const q=$('busca').value.trim().toLowerCase();let h='';
  precos.forEach((p,i)=>{if(!p.nome.toLowerCase().includes(q))return;

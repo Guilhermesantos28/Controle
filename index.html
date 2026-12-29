@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle da Assistência</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f3f4f6; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  input, button { width: 100%; padding: 10px; margin-top: 8px; font-size: 16px; box-sizing: border-box; }
+  button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; }
+  button.sec { background: #6b7280; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e5e7eb; }
+  .lucro { color: #15803d; font-weight: bold; }
+  .del { background: #dc2626; width: auto; padding: 4px 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Controle da Assistência</h1>
+
+<div class="card">
+  <input id="servico" placeholder="Serviço (ex: troca de tela Galaxy A12)">
+  <input id="cobrado" type="number" step="0.01" placeholder="Valor cobrado do cliente (R$)">
+  <input id="custo" type="number" step="0.01" placeholder="Custo da peça (R$)">
+  <input id="data" type="date">
+  <button onclick="adicionar()">Adicionar conserto</button>
+</div>
+
+<div class="card">
+  <label>Mês:</label>
+  <input id="mes" type="month" onchange="mostrar()">
+  <p>Total cobrado: <b id="tCobrado">R$ 0,00</b></p>
+  <p>Total de custo: <b id="tCusto">R$ 0,00</b></p>
+  <p>Lucro do mês: <b id="tLucro" class="lucro">R$ 0,00</b></p>
+</div>
+
+<div class="card">
+  <table>
+    <thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th><th></th></tr></thead>
+    <tbody id="lista"></tbody>
+  </table>
+</div>
+
+<button class="sec" onclick="baixar()">Baixar cópia (backup)</button>
+
+<script>
+let dados = JSON.parse(localStorage.getItem('consertos') || '[]');
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+document.getElementById('data').valueAsDate = new Date();
+document.getElementById('mes').value = new Date().toISOString().slice(0, 7);
+
+function salvar() { localStorage.setItem('consertos', JSON.stringify(dados)); }
+
+function adicionar() {
+  const servico = document.getElementById('servico').value.trim();
+  const cobrado = parseFloat(document.getElementById('cobrado').value);
+  const custo = parseFloat(document.getElementById('custo').value) || 0;
+  const data = document.getElementById('data').value;
+  if (!servico || isNaN(cobrado) || !data) { alert('Preencha serviço, valor cobrado e data.'); return; }
+  dados.push({ servico, cobrado, custo, data });
+  salvar();
+  document.getElementById('servico').value = '';
+  document.getElementById('cobrado').value = '';
+  document.getElementById('custo').value = '';
+  mostrar();
+}
+
+function remover(i) {
+  if (confirm('Apagar este conserto?')) { dados.splice(i, 1); salvar(); mostrar(); }
+}
+
+function mostrar() {
+  const mes = document.getElementById('mes').value;
+  const lista = document.getElementById('lista');
+  lista.innerHTML = '';
+  let tc = 0, tk = 0;
+  dados.forEach((d, i) => {
+    if (!d.data.startsWith(mes)) return;
+    tc += d.cobrado; tk += d.custo;
+    const dt = d.data.split('-').reverse().join('/');
+    lista.innerHTML += `<tr><td>${dt}</td><td>${d.servico}</td><td>${brl(d.cobrado)}</td><td>${brl(d.custo)}</td><td class="lucro">${brl(d.cobrado - d.custo)}</td><td><button class="del" onclick="remover(${i})">X</button></td></tr>`;
+  });
+  document.getElementById('tCobrado').textContent = brl(tc);
+  document.getElementById('tCusto').textContent = brl(tk);
+  document.getElementById('tLucro').textContent = brl(tc - tk);
+}
+
+function baixar() {
+  const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'backup-consertos.json';
+  a.click();
+}
+
+mostrar();
+</script>
+</body>
+</html>

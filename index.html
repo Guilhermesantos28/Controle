@@ -18,15 +18,30 @@
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
   .lucro { color: #15803d; font-weight: bold; }
   .del { background: #dc2626; width: auto; padding: 4px 8px; font-size: 12px; margin-top: 0; }
+  .ver { background: #0d9488; width: auto; padding: 4px 8px; font-size: 12px; margin-top: 4px; }
   .peca { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px; margin-top: 8px; }
   .peca b { display: block; }
   .fotos img { width: 70px; height: 70px; object-fit: cover; border-radius: 6px; margin: 2px; }
   .aba { display: none; }
   .aba.ativa { display: block; }
   small { color: #6b7280; }
+  #zoom { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 10; align-items: center; justify-content: center; }
+  #zoom img { max-width: 95%; max-height: 90%; }
+
+  #relatorio { display: none; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    #app, #zoom { display: none !important; }
+    #relatorio { display: block !important; }
+    #relatorio h2 { margin: 0 0 4px 0; }
+    #relatorio table { font-size: 13px; }
+    #relatorio .total { margin-top: 14px; font-size: 15px; }
+  }
 </style>
 </head>
 <body>
+
+<div id="app">
 <h1>Controle da Assistência</h1>
 
 <div class="abas">
@@ -42,6 +57,8 @@
     <input id="cobrado" type="number" step="0.01" inputmode="decimal" placeholder="Valor cobrado do cliente (R$)">
     <input id="custo" type="number" step="0.01" inputmode="decimal" placeholder="Custo (R$)">
     <input id="data" type="date">
+    <label><small>Fotos do aparelho (opcional)</small></label>
+    <input id="cFotos" type="file" accept="image/*" multiple>
     <button onclick="adicionar()">Adicionar</button>
   </div>
 
@@ -51,6 +68,7 @@
     <p>Total cobrado: <b id="tCobrado">R$ 0,00</b></p>
     <p>Total de custo: <b id="tCusto">R$ 0,00</b></p>
     <p>Lucro do mês: <b id="tLucro" class="lucro">R$ 0,00</b></p>
+    <button onclick="imprimir()">Imprimir ou salvar PDF</button>
   </div>
 
   <div class="card">
@@ -92,6 +110,12 @@
   </div>
   <div id="listaFotos"></div>
 </div>
+</div>
+
+<div id="zoom" onclick="this.style.display='none'"><img id="zoomImg"></div>
+
+<!-- RELATORIO PARA IMPRESSAO -->
+<div id="relatorio"></div>
 
 <script>
 const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -115,7 +139,7 @@ function salvarTudo() {
     localStorage.setItem('registros', JSON.stringify(registros));
     return true;
   } catch (e) {
-    alert('Sem espaço para salvar. Apague registros de fotos antigos.');
+    alert('Sem espaço para salvar. Apague fotos antigas.');
     return false;
   }
 }
@@ -127,27 +151,61 @@ function aba(nome) {
   });
 }
 
+function ampliar(src) {
+  document.getElementById('zoomImg').src = src;
+  document.getElementById('zoom').style.display = 'flex';
+}
+
+function reduzir(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 800;
+        const escala = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * escala);
+        c.height = Math.round(img.height * escala);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.6));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /* ---------- CONSERTOS ---------- */
 document.getElementById('data').value = hojeLocal();
 document.getElementById('fData').value = hojeLocal();
 document.getElementById('mes').value = hojeLocal().slice(0, 7);
 
-function adicionar() {
+async function adicionar() {
   const servico = document.getElementById('servico').value.trim();
   const cobrado = parseFloat(document.getElementById('cobrado').value);
   const custo = parseFloat(document.getElementById('custo').value) || 0;
   const data = document.getElementById('data').value;
+  const arquivos = document.getElementById('cFotos').files;
   if (!servico || isNaN(cobrado) || !data) { alert('Preencha serviço, valor cobrado e data.'); return; }
-  dados.push({ servico, cobrado, custo, data });
-  if (!salvarTudo()) return;
+  const fotos = [];
+  for (const f of arquivos) fotos.push(await reduzir(f));
+  dados.push({ servico, cobrado, custo, data, fotos });
+  if (!salvarTudo()) { dados.pop(); return; }
   document.getElementById('servico').value = '';
   document.getElementById('cobrado').value = '';
   document.getElementById('custo').value = '';
+  document.getElementById('cFotos').value = '';
   mostrar();
 }
 
 function remover(i) {
-  if (confirm('Apagar este lançamento?')) { dados.splice(i, 1); salvarTudo(); mostrar(); }
+  if (confirm('Apagar este lançamento e as fotos dele?')) { dados.splice(i, 1); salvarTudo(); mostrar(); }
+}
+
+function alternarFotos(i) {
+  const el = document.getElementById('fotos-' + i);
+  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
 }
 
 function mostrar() {
@@ -159,7 +217,12 @@ function mostrar() {
     if (!d.data.startsWith(mes)) return;
     tc += d.cobrado; tk += d.custo;
     const dt = d.data.split('-').reverse().join('/');
-    lista.innerHTML += '<tr><td>' + dt + '</td><td>' + esc(d.servico) + '</td><td>' + brl(d.cobrado) + '</td><td>' + brl(d.custo) + '</td><td class="lucro">' + brl(d.cobrado - d.custo) + '</td><td><button class="del" onclick="remover(' + i + ')">X</button></td></tr>';
+    const fotos = d.fotos || [];
+    const botaoFotos = fotos.length ? '<br><button class="ver" onclick="alternarFotos(' + i + ')">Ver fotos (' + fotos.length + ')</button>' : '';
+    lista.innerHTML += '<tr><td>' + dt + '</td><td>' + esc(d.servico) + botaoFotos + '</td><td>' + brl(d.cobrado) + '</td><td>' + brl(d.custo) + '</td><td class="lucro">' + brl(d.cobrado - d.custo) + '</td><td><button class="del" onclick="remover(' + i + ')">X</button></td></tr>';
+    if (fotos.length) {
+      lista.innerHTML += '<tr id="fotos-' + i + '" style="display:none"><td colspan="6"><div class="fotos">' + fotos.map((f, k) => '<img src="' + f + '" onclick="ampliar(this.src)">').join('') + '</div></td></tr>';
+    }
   });
   document.getElementById('tCobrado').textContent = brl(tc);
   document.getElementById('tCusto').textContent = brl(tk);
@@ -167,12 +230,33 @@ function mostrar() {
 }
 
 function baixar() {
-  const copia = { consertos: dados, precos: precos };
+  const copia = { consertos: dados.map(d => ({ servico: d.servico, cobrado: d.cobrado, custo: d.custo, data: d.data })), precos: precos };
   const blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'backup-assistencia.json';
   a.click();
+}
+
+/* ---------- RELATORIO / PDF ---------- */
+function imprimir() {
+  const mes = document.getElementById('mes').value;
+  const nomes = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const partes = mes.split('-');
+  const titulo = nomes[parseInt(partes[1], 10) - 1] + ' de ' + partes[0];
+  let tc = 0, tk = 0, linhas = '';
+  const doMes = dados.filter(d => d.data.startsWith(mes)).sort((a, b) => a.data.localeCompare(b.data));
+  doMes.forEach(d => {
+    tc += d.cobrado; tk += d.custo;
+    const dt = d.data.split('-').reverse().join('/');
+    linhas += '<tr><td>' + dt + '</td><td>' + esc(d.servico) + '</td><td>' + brl(d.cobrado) + '</td><td>' + brl(d.custo) + '</td><td>' + brl(d.cobrado - d.custo) + '</td></tr>';
+  });
+  if (!doMes.length) { alert('Não há lançamentos neste mês.'); return; }
+  document.getElementById('relatorio').innerHTML =
+    '<h2>Relatório da assistência</h2><div>' + titulo + '</div><br>' +
+    '<table><thead><tr><th>Data</th><th>Serviço</th><th>Cobrado</th><th>Custo</th><th>Lucro</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
+    '<div class="total"><div>Total cobrado: <b>' + brl(tc) + '</b></div><div>Total de custo: <b>' + brl(tk) + '</b></div><div>Lucro do mês: <b>' + brl(tc - tk) + '</b></div><div>Quantidade de lançamentos: <b>' + doMes.length + '</b></div></div>';
+  window.print();
 }
 
 /* ---------- PRECOS ---------- */
@@ -214,27 +298,7 @@ function mostrarPrecos() {
   if (!box.innerHTML) box.innerHTML = '<p><small>Nenhuma peça encontrada.</small></p>';
 }
 
-/* ---------- FOTOS ---------- */
-function reduzir(file) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 800;
-        const escala = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * escala);
-        c.height = Math.round(img.height * escala);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.6));
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
+/* ---------- ABA FOTOS (registro com cliente) ---------- */
 async function addRegistro() {
   const cliente = document.getElementById('fCliente').value.trim();
   const aparelho = document.getElementById('fAparelho').value.trim();
@@ -261,7 +325,7 @@ function mostrarRegistros() {
   registros.slice().reverse().forEach((r, k) => {
     const i = registros.length - 1 - k;
     const dt = r.data.split('-').reverse().join('/');
-    box.innerHTML += '<div class="card"><b>' + esc(r.cliente) + '</b><br>' + esc(r.aparelho) + '<br><small>' + dt + '</small><div class="fotos">' + r.fotos.map(f => '<img src="' + f + '">').join('') + '</div><button class="del" style="margin-top:8px" onclick="removerRegistro(' + i + ')">Apagar</button></div>';
+    box.innerHTML += '<div class="card"><b>' + esc(r.cliente) + '</b><br>' + esc(r.aparelho) + '<br><small>' + dt + '</small><div class="fotos">' + r.fotos.map(f => '<img src="' + f + '" onclick="ampliar(this.src)">').join('') + '</div><button class="del" style="margin-top:8px" onclick="removerRegistro(' + i + ')">Apagar</button></div>';
   });
 }
 
